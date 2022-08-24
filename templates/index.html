@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spam Email Detector</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 720px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+        }
+        h1 { color: #2d3748; margin-bottom: 6px; font-size: 26px; }
+        .subtitle { color: #718096; margin-bottom: 28px; font-size: 13px; }
+        label { font-size: 12px; font-weight: 700; color: #4a5568; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 8px; }
+        textarea {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+            min-height: 160px;
+            transition: border-color 0.2s;
+            font-family: inherit;
+        }
+        textarea:focus { outline: none; border-color: #667eea; }
+        .btn-row { display: flex; gap: 12px; margin-top: 16px; }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-check { background: linear-gradient(135deg, #667eea, #764ba2); color: white; flex: 1; }
+        .btn-clear { background: #e2e8f0; color: #4a5568; }
+        .btn:hover { opacity: 0.85; }
+        .result {
+            margin-top: 24px;
+            padding: 24px;
+            border-radius: 12px;
+            display: none;
+        }
+        .spam { background: #fff5f5; border: 2px solid #fc8181; }
+        .ham  { background: #f0fff4; border: 2px solid #68d391; }
+        .result-header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+        .result-icon   { font-size: 42px; }
+        .result-label  { font-size: 28px; font-weight: 800; }
+        .spam .result-label { color: #c53030; }
+        .ham  .result-label { color: #276749; }
+        .result-conf   { font-size: 13px; color: #718096; margin-top: 2px; }
+        .stats { display: flex; gap: 20px; flex-wrap: wrap; }
+        .stat-box {
+            background: rgba(0,0,0,0.04);
+            border-radius: 8px;
+            padding: 12px 18px;
+            text-align: center;
+            min-width: 100px;
+        }
+        .stat-val   { font-size: 20px; font-weight: 700; color: #2d3748; }
+        .stat-label { font-size: 11px; color: #718096; margin-top: 2px; }
+        .progress-bar {
+            margin-top: 16px;
+            background: #e2e8f0;
+            border-radius: 8px;
+            height: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 8px;
+            transition: width 0.5s ease;
+        }
+        .spam .progress-fill { background: linear-gradient(90deg, #fc8181, #e53e3e); }
+        .ham  .progress-fill { background: linear-gradient(90deg, #68d391, #38a169); }
+        .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-top: 6px; }
+        .examples { margin-top: 24px; }
+        .examples h3 { font-size: 13px; font-weight: 700; color: #4a5568; margin-bottom: 10px; text-transform: uppercase; }
+        .example-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            border: none;
+            transition: opacity 0.2s;
+        }
+        .chip:hover { opacity: 0.8; }
+        .chip-spam { background: #fed7d7; color: #c53030; }
+        .chip-ham  { background: #c6f6d5; color: #276749; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div style="font-size:32px; margin-bottom:8px">📧</div>
+    <h1>Spam Email Detector</h1>
+    <p class="subtitle">NLP + TF-IDF Classification — Paste any email or message to detect spam</p>
+
+    <label>Email / Message Text</label>
+    <textarea id="emailText" placeholder="Paste your email or message here..."></textarea>
+
+    <div class="btn-row">
+        <button class="btn btn-check" onclick="checkSpam()">🔍 Check for Spam</button>
+        <button class="btn btn-clear" onclick="clearAll()">🗑️ Clear</button>
+    </div>
+
+    <div class="result" id="result">
+        <div class="result-header">
+            <div class="result-icon" id="result-icon">📧</div>
+            <div>
+                <div class="result-label" id="result-label">—</div>
+                <div class="result-conf"  id="result-conf">—</div>
+            </div>
+        </div>
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-val" id="stat-words">—</div>
+                <div class="stat-label">Word Count</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-val" id="stat-conf">—</div>
+                <div class="stat-label">Confidence</div>
+            </div>
+        </div>
+        <div class="progress-bar" style="margin-top:16px">
+            <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+        </div>
+        <div class="progress-label">
+            <span>Ham (Legitimate)</span>
+            <span>Spam</span>
+        </div>
+    </div>
+
+    <div class="examples">
+        <h3>Try an example</h3>
+        <div class="example-chips">
+            <button class="chip chip-spam" onclick="setExample('spam1')">🚨 Prize Winner</button>
+            <button class="chip chip-spam" onclick="setExample('spam2')">💰 Free Gift Card</button>
+            <button class="chip chip-spam" onclick="setExample('spam3')">⚠️ Account Alert</button>
+            <button class="chip chip-ham"  onclick="setExample('ham1')">👋 Friend Message</button>
+            <button class="chip chip-ham"  onclick="setExample('ham2')">📅 Meeting Reminder</button>
+            <button class="chip chip-ham"  onclick="setExample('ham3')">🛒 Shopping List</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const examples = {
+    spam1: "CONGRATULATIONS! You have been selected as our WINNER! Call 0800-123-4567 now to claim your FREE prize worth $1000! Limited time offer!",
+    spam2: "You have won a $500 Amazon Gift Card! Click here immediately to claim your reward before it expires. This is not a joke!",
+    spam3: "URGENT: Your bank account has been suspended due to suspicious activity. Verify your details now at secure-bank-verify.com",
+    ham1:  "Hey, are you free this weekend? We're thinking of having a barbecue at the park on Saturday afternoon.",
+    ham2:  "Just a reminder that our team meeting has been moved to 3pm tomorrow. Please bring your project updates.",
+    ham3:  "Can you pick up some groceries on your way home? We need milk, eggs, and bread. Thanks!",
+};
+
+function setExample(key) {
+    document.getElementById("emailText").value = examples[key];
+}
+
+function clearAll() {
+    document.getElementById("emailText").value = "";
+    document.getElementById("result").style.display = "none";
+}
+
+async function checkSpam() {
+    const text = document.getElementById("emailText").value.trim();
+    if (!text) { alert("Please enter some text first!"); return; }
+
+    try {
+        const resp = await fetch("/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text })
+        });
+        const json = await resp.json();
+        if (json.error) { alert("Error: " + json.error); return; }
+
+        const resultEl = document.getElementById("result");
+        resultEl.className = `result ${json.is_spam ? "spam" : "ham"}`;
+        document.getElementById("result-icon").textContent  = json.is_spam ? "🚨" : "✅";
+        document.getElementById("result-label").textContent = json.is_spam ? "SPAM DETECTED" : "LEGITIMATE (HAM)";
+        document.getElementById("result-conf").textContent  = `Spam probability: ${json.confidence}`;
+        document.getElementById("stat-words").textContent   = json.word_count;
+        document.getElementById("stat-conf").textContent    = json.confidence;
+        document.getElementById("progress-fill").style.width = json.probability ? `${json.probability * 100}%` : "50%";
+        resultEl.style.display = "block";
+    } catch(e) {
+        alert("Request failed: " + e.message);
+    }
+}
+</script>
+</body>
+</html>
